@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Мой день</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+  --bg: var(--tg-theme-secondary-bg-color, #f1f1f4);
+  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+  --fg: var(--tg-theme-text-color, #16181c);
+  --muted: var(--tg-theme-hint-color, #8a8f98);
+  --accent: var(--tg-theme-button-color, #c0562f);
+  --on-accent: var(--tg-theme-button-text-color, #ffffff);
+  --danger: var(--tg-theme-destructive-text-color, #d23b3b);
+  --line: color-mix(in srgb, var(--muted) 22%, transparent);
+  --soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --ok: #2f9e5f; --run: #d98a1c;
+  --top: calc(var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px));
+  --bottom: calc(var(--tg-safe-area-inset-bottom, 0px) + env(safe-area-inset-bottom, 0px));
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.42 -apple-system, "SF Pro Text", Roboto, "Segoe UI", sans-serif;
+  display: flex; flex-direction: column; overflow: hidden; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+input, textarea { font: inherit; color: var(--fg); background: var(--bg); border: 0; border-radius: 12px; padding: 11px 13px; outline: none; min-width: 0; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+textarea { resize: none; width: 100%; }
+
+header { padding: calc(var(--top) + 10px) 16px 8px; display: flex; align-items: center; gap: 10px; }
+header h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header.small h1 { font-size: 18px; }
+.back { font-size: 16px; color: var(--accent); padding: 4px 4px 4px 0; }
+.pill { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 99px; background: var(--card); color: var(--muted); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.pill.ok i { background: var(--ok); } .pill.run i { background: var(--run); animation: pulse 1.2s infinite; } .pill.off i { background: var(--danger); }
+@keyframes pulse { 50% { opacity: .3; } }
+
+main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 20px; }
+.view { animation: rise .22s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .view, .pill.run i, .dot.run { animation: none !important; } .row, .bar i { transition: none !important; } }
+.sub { color: var(--muted); font-size: 14px; margin: -2px 0 12px; }
+.card { background: var(--card); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
+.card > h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.card > h2 button { color: var(--accent); font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.hint { color: var(--muted); font-size: 14px; padding: 4px 0; }
+.err { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); font-size: 14px; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+
+.row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); transition: opacity .25s, transform .25s; }
+.row:first-of-type { border-top: 0; }
+.row.gone { opacity: 0; transform: translateX(14px); }
+.check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--muted); flex: none; margin-top: 1px; display: grid; place-items: center; color: var(--on-accent); font-size: 14px; }
+.check.on { background: var(--ok); border-color: var(--ok); }
+.row .t { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.row .t.done { color: var(--muted); text-decoration: line-through; }
+.row small { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.add { display: flex; gap: 8px; margin-top: 10px; }
+.add input { flex: 1; }
+.go { background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: 12px; padding: 0 16px; min-height: 44px; flex: none; }
+.go.wide { width: 100%; margin-top: 10px; }
+.go:disabled { opacity: .45; }
+.ghost { background: var(--soft); color: var(--accent); font-weight: 600; border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+.ghost.danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; margin: 8px -16px 0; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; font-size: 14px; padding: 7px 12px; border-radius: 99px; background: var(--bg); color: var(--fg); }
+.chip.on { background: var(--accent); color: var(--on-accent); }
+
+.big { font-size: 34px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.big span { font-size: 20px; color: var(--muted); font-weight: 600; }
+.trio { display: flex; gap: 8px; margin-top: 12px; }
+.trio div { flex: 1; background: var(--bg); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+.trio b { display: block; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trio small { color: var(--muted); font-size: 12px; }
+.week { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin-top: 14px; }
+.week div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.week i { width: 100%; border-radius: 5px 5px 2px 2px; background: var(--soft); min-height: 3px; }
+.week div:last-child i { background: var(--accent); }
+.week small { font-size: 11px; color: var(--muted); }
+.bar { margin-top: 10px; }
+.bar div { display: flex; justify-content: space-between; font-size: 14px; gap: 10px; }
+.bar div b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar i { display: block; height: 6px; border-radius: 3px; background: var(--accent); margin-top: 4px; transition: width .4s; }
+.money { display: flex; gap: 8px; margin-top: 8px; }
+.money input:first-child { width: 110px; flex: none; font-variant-numeric: tabular-nums; }
+.money input:last-child { flex: 1; }
+.plus { color: var(--ok); } .amt { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
+
+.post { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; max-height: 46vh; overflow-y: auto; background: var(--bg); border-radius: 12px; padding: 12px; }
+.tile { display: flex; gap: 12px; width: 100%; text-align: left; align-items: flex-start; }
+.dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--muted); }
+.dot.run { background: var(--run); animation: pulse 1.2s infinite; } .dot.done { background: var(--ok); } .dot.queue { background: var(--run); opacity: .5; }
+.tile b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.tile span { color: var(--muted); font-size: 14px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tile small { color: var(--muted); font-size: 12px; white-space: nowrap; margin-left: auto; padding-left: 6px; }
+.body { flex: 1; min-width: 0; }
+
+.msg { max-width: 92%; padding: 10px 13px; border-radius: 16px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; width: fit-content; }
+.msg.user { margin-left: auto; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 5px; }
+.msg.claude { background: var(--card); border-bottom-left-radius: 5px; }
+.msg time { display: block; font-size: 11px; opacity: .6; margin-top: 4px; }
+.working { color: var(--run); font-size: 14px; padding: 4px 2px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.shot { display: block; max-width: 100%; border-radius: 10px; margin-top: 8px; min-height: 60px; }
+.file { font-size: 13px; opacity: .8; margin-top: 6px; }
+
+footer { padding: 8px 12px; background: var(--card); border-top: 1px solid var(--line); }
+.compose { display: flex; gap: 8px; align-items: flex-end; }
+.compose textarea { flex: 1; max-height: 140px; }
+nav { display: flex; background: var(--card); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + var(--bottom)); }
+nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); padding: 4px 0; position: relative; }
+nav button.on { color: var(--accent); }
+nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+nav em { position: absolute; top: 0; left: calc(50% + 6px); min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-style: normal; font-weight: 700; line-height: 16px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header id="head">
+  <button class="back" id="back" hidden>‹ Назад</button>
+  <h1 id="title">Сегодня</h1>
+  <span class="pill" id="pill"><i></i><span>…</span></span>
+</header>
+<main id="main"></main>
+<footer id="foot" hidden>
+  <div class="compose">
+    <textarea id="text" rows="1" placeholder="Задача для Claude"></textarea>
+    <button class="go" id="send">Отправить</button>
+  </div>
+</footer>
+<nav id="tabs">
+  <button data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>Сегодня</button>
+  <button data-tab="tasks"><svg viewBox="0 0 24 24"><path d="M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7"/></svg>Дела<em id="n-tasks" hidden></em></button>
+  <button data-tab="money"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>Деньги</button>
+  <button data-tab="blog"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3"/></svg>Блог<em id="n-blog" hidden></em></button>
+  <button data-tab="claude"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M8 9l2 2-2 2M13 13h3"/></svg>Claude<em id="n-claude" hidden></em></button>
+</nav>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const buzz = k => { try { if (tg && tg.HapticFeedback) k === 'ok' || k === 'error' ? tg.HapticFeedback.notificationOccurred(k === 'ok' ? 'success' : 'error') : tg.HapticFeedback.impactOccurred(k || 'light'); } catch (e) {} };
+let state = null, tab = 'today', view = 'list', openId = null, log = [], lastSeen = '', sending = false, shown = '', error = '';
+let moneyKind = 'out', moneyCat = '', taskSection = 'today', showDone = false, fixing = false;
+
+// Telegram passes the signed launch data in the URL fragment; read it directly if the SDK did not pick it up
+let INIT = (tg && tg.initData) || '';
+if (!INIT) { try { INIT = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || sessionStorage.getItem('init') || ''; } catch (e) {} }
+try { if (INIT) sessionStorage.setItem('init', INIT); } catch (e) {}
+try { tab = localStorage.getItem('tab') || 'today'; } catch (e) {}
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
+  try { tg.setHeaderColor && tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor && tg.setBackgroundColor('secondary_bg_color'); tg.setBottomBarColor && tg.setBottomBarColor('bg_color'); } catch (e) {}
+}
+
+// ---------- data: the phone keeps its own copy, the Mac is asked when it is reachable ----------
+const Q = new URLSearchParams(location.search);
+let API = Q.get('api') || '';
+try { if (API) localStorage.setItem('api', API); else API = localStorage.getItem('api') || ''; } catch (e) {}
+if (!API && location.hostname.endsWith('.lhr.life')) API = location.origin;
+const CATS = ['Еда', 'Транспорт', 'Дом', 'Связь и сервисы', 'Здоровье', 'Одежда', 'Работа', 'Семья', 'Садака', 'Другое'];
+const EMPTY = { life: { today: [], week: [], later: [], done: [] }, money: { records: [] }, reminders: [], blog: null, tasks: [], busy: false, mode: 'auto', tunnel: true, tz: -new Date().getTimezoneOffset() };
+let server = null, outbox = [], online = false, syncing = false;
+
+// localStorage paints the screen at once; Telegram CloudStorage carries the same copy to the owner's other devices
+const CS = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null;
+const savedText = {};
+function put(name, value) {
+  const text = JSON.stringify(value);
+  if (savedText[name] === JSON.stringify(value.data || value.ops)) return;
+  savedText[name] = JSON.stringify(value.data || value.ops);
+  try { localStorage.setItem(name, text); } catch (e) {}
+  if (!CS) return;
+  const parts = text.match(/[\s\S]{1,3800}/g) || [''];   // one key holds at most 4096 characters
+  try { CS.setItem(name + '.n', String(parts.length), () => {}); parts.forEach((part, i) => CS.setItem(name + '.' + i, part, () => {})); } catch (e) {}
+}
+function getLocal(name) { try { return JSON.parse(localStorage.getItem(name)); } catch (e) { return null; } }
+function getCloud(name) {
+  return new Promise(res => {
+    if (!CS) return res(null);
+    const timer = setTimeout(() => res(null), 4000);
+    try {
+      CS.getItem(name + '.n', (err, n) => {
+        n = parseInt(n, 10);
+        if (err || !n) { clearTimeout(timer); return res(null); }
+        const keys = Array.from({ length: n }, (_, i) => name + '.' + i);
+        CS.getItems(keys, (e2, vals) => { clearTimeout(timer); try { res(JSON.parse(keys.map(k => (vals || {})[k] || '').join(''))); } catch (x) { res(null); } });
+      });
+    } catch (e) { clearTimeout(timer); res(null); }
+  });
+}
+const offline = () => Object.assign(new Error('offline'), { offline: true });
+async function call(action, extra) {
+  if (!API) throw offline();
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+  let r, data;
+  // text/plain keeps this a «simple» cross-site request: no extra preflight round trip
+  try { r = await fetch(API + '/api', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ action, initData: INIT }, extra || {})), signal: ctl.signal }); }
+  catch (e) { throw offline(); } finally { clearTimeout(timer); }
+  if (r.status === 403) throw new Error('Открой приложение из своего бота в Telegram — так оно узнаёт, что это ты.');
+  if (!r.ok) throw offline();                      // the tunnel answers with an error page when the Mac is gone
+  try { data = await r.json(); } catch (e) { throw offline(); }
+  if (data.state) { server = data.state; online = true; put('srv', { at: Date.now(), data: server }); compute(); }
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+function summarize(recs, now, tz) {
+  const d = new Date((now + tz * 60) * 1000), day0 = now - (d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()),
+    month0 = day0 - (d.getUTCDate() - 1) * 86400, week0 = day0 - 6 * 86400;
+  const out = { today: 0, week: 0, month: 0, income: 0, days: [0, 0, 0, 0, 0, 0, 0], all_cats: CATS }, cats = {};
+  for (const x of recs) {
+    if (x.kind === 'in') { if (x.ts >= month0) out.income += x.amount; continue; }
+    if (x.ts >= day0) out.today += x.amount;
+    if (x.ts >= week0) { out.week += x.amount; out.days[Math.min(6, Math.max(0, Math.floor((x.ts - week0) / 86400)))] += x.amount; }
+    if (x.ts >= month0) { out.month += x.amount; cats[x.cat] = (cats[x.cat] || 0) + x.amount; }
+  }
+  out.cats = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  out.recent = recs.slice().sort((a, b) => b.ts - a.ts).slice(0, 40);
+  return out;
+}
+// what the owner sees = the Mac's last known data + everything done on the phone since
+function compute() {
+  const s = JSON.parse(JSON.stringify(server || EMPTY)), L = s.life;
+  s.clock = Date.now() / 1000; if (s.tz == null) s.tz = EMPTY.tz;
+  let recs = (s.money.records || []).slice(); s.queued = [];
+  for (const o of outbox) {
+    const list = L[o.section], i = list ? list.indexOf(o.text) : -1;
+    if (o.action === 't_add') { const t = String(o.text || '').trim(); if (t && list && !list.includes(t)) list.push(t); }
+    else if (o.action === 't_done') { if (i >= 0) { list.splice(i, 1); L.done.unshift(o.text); } }
+    else if (o.action === 't_move') { if (i >= 0 && L[o.to]) { list.splice(i, 1); L[o.to].push(o.text); } }
+    else if (o.action === 't_del') { if (i >= 0) list.splice(i, 1); }
+    else if (o.action === 'm_add') { const a = parseFloat(String(o.amount).replace(/\s/g, '').replace(',', '.'));
+      if (a > 0) recs.push({ id: -o.n, ts: o.ts, amount: a, cat: o.cat || (o.kind === 'in' ? 'Доход' : 'Другое'), note: o.note || '', kind: o.kind === 'in' ? 'in' : 'out' }); }
+    else if (o.action === 'm_del') recs = recs.filter(x => x.id !== o.id);
+    else s.queued.push(o);
+  }
+  s.money = summarize(recs, s.clock, s.tz);
+  state = s;
+}
+const LOCAL = new Set(['t_add', 't_done', 't_move', 't_del', 'm_add', 'm_del']), QUEUE = new Set(['b_new', 'send']);
+function saveOut() { put('out', { at: Date.now(), ops: outbox }); }
+// do an action: dела and money are applied on the phone at once and sent to the Mac when it answers
+async function act(action, extra, haptic) {
+  error = '';
+  if (LOCAL.has(action) || (QUEUE.has(action) && !online)) {
+    if (action === 'm_del' && extra.id < 0) outbox = outbox.filter(o => !(o.action === 'm_add' && o.n === -extra.id));
+    else outbox.push(Object.assign({ action, n: Date.now(), ts: Math.floor(Date.now() / 1000) }, extra || {}));
+    saveOut(); buzz(haptic || 'light'); compute(); render(true); sync(); return;
+  }
+  if (!online) { error = 'Это делает Mac, а он сейчас не на связи. Дела и деньги работают и без него.'; buzz('error'); render(true); return; }
+  try { await call(action, extra); buzz(haptic || 'light'); }
+  catch (e) { if (e.offline) online = false; error = e.offline ? 'Mac перестал отвечать. Попробуй, когда он будет на связи.' : (e.message || 'Ошибка'); buzz('error'); }
+  compute(); render(true);
+}
+function unqueue(o) { outbox = outbox.filter(x => x !== o && x.n !== o.n); saveOut(); compute(); render(true); }
+function ask(message, buttons) {
+  // native Telegram popup; plain confirm() outside Telegram
+  return new Promise(res => {
+    if (tg && tg.showPopup && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) tg.showPopup({ message, buttons }, id => res(id || ''));
+    else { const b = buttons.find(x => x.type !== 'cancel'); res(confirm(message + (b && b.text ? '\n\n' + b.text + '?' : '')) ? b.id : ''); }
+  });
+}
+const rub = x => (Math.round(x * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+const local = ts => new Date((ts + (state ? state.tz : 0) * 60) * 1000);   // read with getUTC*
+const two = n => String(n).padStart(2, '0');
+const fmt = ts => { const d = local(ts), n = local(state.clock);
+  return d.toISOString().slice(0, 10) === n.toISOString().slice(0, 10) ? two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) : d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3); };
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const DAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+const SECT = { today: 'Сегодня', week: 'На неделе', later: 'Потом' };
+const STATUS = { queue: 'в очереди', run: 'Claude работает', done: 'Claude ответил' };
+
+function card(title, action, onAction) {
+  const c = el('section', 'card');
+  if (title) { const h = el('h2', '', title); if (action) { const b = el('button', '', action); b.onclick = onAction; h.append(b); } c.append(h); }
+  return c;
+}
+function taskRow(section, text, done) {
+  const r = el('div', 'row'), c = el('button', 'check' + (done ? ' on' : ''), done ? '✓' : ''), t = el('button', 't' + (done ? ' done' : ''), text);
+  c.setAttribute('aria-label', done ? 'Вернуть дело' : 'Отметить сделанным');
+  c.onclick = () => { r.classList.add('gone'); c.classList.toggle('on'); buzz('medium');
+    setTimeout(() => done ? act('t_move', { section, text, to: 'today' }) : act('t_done', { section, text }, 'ok'), 180); };
+  t.onclick = async () => {
+    if (done) return;
+    const others = Object.keys(SECT).filter(k => k !== section);
+    const id = await ask(text, [{ id: others[0], type: 'default', text: '→ ' + SECT[others[0]] }, { id: others[1], type: 'default', text: '→ ' + SECT[others[1]] }, { id: 'del', type: 'destructive', text: 'Удалить' }]);
+    if (id === 'del') act('t_del', { section, text }); else if (id) act('t_move', { section, text, to: id });
+  };
+  r.append(c, t); return r;
+}
+function addTask(section, placeholder) {
+  const f = el('form', 'add'), i = el('input'), b = el('button', 'go', '＋');
+  i.placeholder = placeholder || 'Новое дело'; i.enterKeyHint = 'done'; b.setAttribute('aria-label', 'Добавить дело');
+  f.onsubmit = e => { e.preventDefault(); const text = i.value.trim(); if (!text) return; i.value = ''; i.blur(); act('t_add', { text, section: section() }, 'ok'); };
+  f.append(i, b); return f;
+}
+
+function rToday(m) {
+  const d = local(state.clock), L = state.life, M = state.money, B = state.blog;
+  m.append(el('div', 'sub', DAYS[d.getUTCDay()] + ', ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()]));
+  const c1 = card('Дела на сегодня', L.week.length + L.later.length ? 'Все дела' : '', () => go('tasks'));
+  if (!L.today.length) c1.append(el('div', 'hint', 'На сегодня дел нет. Запиши первое — или скажи боту голосом в «Делах».'));
+  L.today.forEach(t => c1.append(taskRow('today', t)));
+  c1.append(addTask(() => 'today', 'Что нужно сделать сегодня'));
+  m.append(c1);
+
+  const c2 = card('Деньги', 'Подробно', () => go('money'));
+  const big = el('div', 'big', rub(M.today) + ' '); big.append(el('span', '', '₽ сегодня')); c2.append(big);
+  c2.append(el('div', 'hint', 'За месяц: ' + rub(M.month) + ' ₽' + (M.income ? ' · доход ' + rub(M.income) + ' ₽' : '')));
+  c2.append(moneyForm(true)); m.append(c2);
+
+  if (state.reminders.length) {
+    const c = card('Напоминания');
+    state.reminders.slice(0, 4).forEach(r => { const row = el('div', 'row'); row.append(el('small', '', r.at.slice(8, 10) + '.' + r.at.slice(5, 7) + ' ' + r.at.slice(11)), el('div', 't', r.text)); c.append(row); });
+    m.append(c);
+  }
+  const c3 = card('Блог', 'Открыть', () => go('blog'));
+  c3.append(el('div', '', !B ? 'Сведения появятся, когда Mac выйдет на связь' : B.writing ? 'Claude пишет пост…' : B.draft ? 'Черновик ждёт твоего решения' : 'Черновика нет'));
+  if (B && B.last && B.last.date) c3.append(el('div', 'hint', 'Последний пост: ' + B.last.date.slice(8, 10) + '.' + B.last.date.slice(5, 7) + (B.last.views ? ' · ' + B.last.views + ' просмотров' : '')));
+  m.append(c3);
+
+  const run = state.tasks.filter(t => t.status !== 'done').length, wait = state.tasks.filter(t => t.status === 'done').length;
+  const c4 = card('Claude на Mac', 'Пульт', () => go('claude'));
+  const q = state.queued.filter(o => o.action === 'send').length;
+  c4.append(el('div', '', !online ? 'Mac не на связи' + (q ? ' · в очереди задач: ' + q : '') : state.busy ? '● ' + (state.step || 'Работает') : 'Свободен, Mac на связи'));
+  c4.append(el('div', 'hint', (run ? 'В работе: ' + run + ' · ' : '') + (wait ? 'ждут тебя: ' + wait : 'открытых ответов нет')));
+  m.append(c4);
+}
+
+function rTasks(m) {
+  const L = state.life;
+  const top = card('Новое дело');
+  const chips = el('div', 'chips');
+  Object.keys(SECT).forEach(k => { const b = el('button', 'chip' + (taskSection === k ? ' on' : ''), SECT[k]); b.onclick = () => { taskSection = k; buzz('light'); [...chips.children].forEach(x => x.classList.toggle('on', x === b)); }; chips.append(b); });
+  top.append(addTask(() => taskSection, 'Что нужно сделать'), chips); m.append(top);
+  Object.keys(SECT).forEach(k => {
+    const c = card(SECT[k] + (L[k].length ? ' · ' + L[k].length : ''));
+    if (!L[k].length) c.append(el('div', 'hint', k === 'today' ? 'Пусто — день свободен.' : 'Пусто.'));
+    L[k].forEach(t => c.append(taskRow(k, t))); m.append(c);
+  });
+  if (L.done.length) {
+    const c = card('Сделано · ' + L.done.length, showDone ? 'Скрыть' : 'Показать', () => { showDone = !showDone; render(true); });
+    if (showDone) L.done.slice(0, 15).forEach(t => c.append(taskRow('done', t, true)));
+    m.append(c);
+  }
+}
+
+function moneyForm(compact) {
+  const w = el('form'), row = el('div', 'money'), a = el('input'), n = el('input'), b = el('button', 'go wide', compact ? 'Записать трату' : 'Записать');
+  a.placeholder = 'Сумма'; a.inputMode = 'decimal'; n.placeholder = 'На что'; n.enterKeyHint = 'done';
+  row.append(a, n); w.append(row);
+  if (!compact) {
+    const kinds = el('div', 'chips');
+    [['out', 'Расход'], ['in', 'Доход']].forEach(([k, name]) => { const c = el('button', 'chip' + (moneyKind === k ? ' on' : ''), name); c.type = 'button'; c.onclick = () => { moneyKind = k; buzz('light'); render(true); }; kinds.append(c); });
+    w.append(kinds);
+    if (moneyKind === 'out') {
+      const cats = el('div', 'chips');
+      ['', ...state.money.all_cats].forEach(k => { const c = el('button', 'chip' + (moneyCat === k ? ' on' : ''), k || 'Авто'); c.type = 'button'; c.onclick = () => { moneyCat = k; buzz('light'); [...cats.children].forEach(x => x.classList.toggle('on', x === c)); }; cats.append(c); });
+      w.append(cats);
+    }
+  }
+  w.append(b);
+  w.onsubmit = e => { e.preventDefault(); const amount = a.value.trim(); if (!amount) { a.focus(); return; }
+    const kind = compact ? 'out' : moneyKind, cat = compact ? '' : moneyCat; a.value = n.value = ''; a.blur(); n.blur();
+    act('m_add', { amount, note: n.value || w.dataset.note || '', cat, kind }, 'ok'); };
+  n.addEventListener('input', () => { w.dataset.note = n.value; });
+  return w;
+}
+
+function rMoney(m) {
+  const M = state.money;
+  const c = card('Потрачено за месяц');
+  const big = el('div', 'big', rub(M.month) + ' '); big.append(el('span', '', '₽')); c.append(big);
+  const trio = el('div', 'trio');
+  [['Сегодня', M.today], ['7 дней', M.week], ['Доход', M.income]].forEach(([k, v]) => { const d = el('div'); d.append(el('b', '', rub(v) + ' ₽'), el('small', '', k)); trio.append(d); });
+  c.append(trio);
+  const max = Math.max(1, ...M.days), wk = el('div', 'week'), today = local(state.clock).getUTCDay();
+  M.days.forEach((v, i) => { const d = el('div'), bar = el('i'); bar.style.height = Math.max(4, Math.round(v / max * 100)) + '%'; bar.title = rub(v) + ' ₽';
+    d.append(bar, el('small', '', DAYS[(today - 6 + i + 14) % 7].slice(0, 2))); wk.append(d); });
+  c.append(wk); m.append(c);
+
+  const f = card('Новая запись'); f.append(moneyForm(false)); m.append(f);
+
+  if (M.cats.length) {
+    const k = card('Куда ушло за месяц'), top = M.cats[0][1];
+    M.cats.forEach(([name, v]) => { const b = el('div', 'bar'), h = el('div'), line = el('i'); h.append(el('span', '', name), el('b', '', rub(v) + ' ₽')); line.style.width = Math.max(3, v / top * 100) + '%'; b.append(h, line); k.append(b); });
+    m.append(k);
+  }
+  const r = card('Последние записи');
+  if (!M.recent.length) r.append(el('div', 'hint', 'Записей пока нет. Введи сумму выше или напиши боту в «Делах»: «800 бензин».'));
+  M.recent.forEach(x => {
+    const row = el('button', 'row'), t = el('div', 't'); row.style.width = '100%';
+    t.append(el('div', '', x.note || x.cat), el('small', '', x.cat + ' · ' + fmt(x.ts)));
+    row.append(t, el('span', 'amt' + (x.kind === 'in' ? ' plus' : ''), (x.kind === 'in' ? '+' : '−') + rub(x.amount) + ' ₽'));
+    row.onclick = async () => { if (await ask((x.note || x.cat) + ' — ' + rub(x.amount) + ' ₽', [{ id: 'del', type: 'destructive', text: 'Удалить запись' }, { type: 'cancel' }]) === 'del') act('m_del', { id: x.id }); };
+    r.append(row);
+  });
+  m.append(r);
+}
+
+function rBlog(m) {
+  const B = state.blog, asked = state.queued.find(o => o.action === 'b_new');
+  if (asked) { const c = card('В очереди'); c.append(el('div', '', 'Запрос на пост' + (asked.topic ? ' про «' + asked.topic + '»' : '') + ' уйдёт на Mac, когда он включится.'));
+    const x = el('button', 'ghost danger', 'Отменить'); x.style.marginTop = '10px'; x.onclick = () => unqueue(asked); c.append(x); m.append(c); }
+  if (!B) { const c = card('Новый пост'), f = el('form', 'add'), i = el('input'), b = el('button', 'go', 'Написать'); i.placeholder = 'Тема (можно пусто)';
+    f.onsubmit = e => { e.preventDefault(); const topic = i.value.trim(); i.value = ''; i.blur(); act('b_new', { topic }, 'ok'); }; f.append(i, b);
+    c.append(f, el('div', 'hint', 'Mac сейчас не на связи. Запрос сохранится и уйдёт Claude, когда Mac включится.')); m.append(c); return; }
+  if (B.writing) { const c = card('Пост'); c.append(el('div', 'working', '● Claude пишет пост — пришлёт в чат бота и сюда')); m.append(c); }
+  else if (B.draft) {
+    const c = card('Черновик для канала'), p = el('div', 'post');
+    // the draft uses <b>/<i> only: show bold, keep everything else as text
+    B.draft.split(/(<\/?[bi]>)/).reduce((ctx, part) => { if (part === '<b>') return { b: true, i: ctx.i }; if (part === '</b>') return { b: false, i: ctx.i }; if (part === '<i>') return { b: ctx.b, i: true }; if (part === '</i>') return { b: ctx.b, i: false };
+      const s = el(ctx.b ? 'b' : ctx.i ? 'i' : 'span', '', part.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); p.append(s); return ctx; }, { b: false, i: false });
+    c.append(p);
+    if (fixing) {
+      const t = el('textarea'); t.rows = 3; t.placeholder = 'Что поменять в посте'; const s = el('button', 'go wide', 'Отправить правку');
+      s.onclick = () => { const note = t.value.trim(); if (!note) return; fixing = false; act('b_fix', { note }, 'ok'); };
+      c.append(el('div', 'hint', ' '), t, s); setTimeout(() => t.focus(), 50);
+    } else {
+      const b = el('div', 'btns'), pub = el('button', 'go', 'Опубликовать'), fix = el('button', 'ghost', 'Исправить'), redo = el('button', 'ghost', 'Другой вариант'), skip = el('button', 'ghost danger', 'Не публиковать');
+      pub.style.padding = '10px 16px';
+      pub.onclick = async () => { if (await ask('Опубликовать этот пост в канале @' + B.channel + '?', [{ id: 'yes', type: 'default', text: 'Опубликовать' }, { type: 'cancel' }]) === 'yes') act('b_pub', {}, 'ok'); };
+      fix.onclick = () => { fixing = true; render(true); };
+      redo.onclick = () => act('b_new', {});
+      skip.onclick = async () => { if (await ask('Убрать этот черновик?', [{ id: 'yes', type: 'destructive', text: 'Убрать' }, { type: 'cancel' }]) === 'yes') act('b_skip', {}); };
+      b.append(pub, fix, redo, skip); c.append(b);
+    }
+    m.append(c);
+  } else {
+    const c = card('Новый пост'), f = el('form', 'add'), i = el('input'), b = el('button', 'go', 'Написать');
+    i.placeholder = 'Тема (можно пусто — выберу сам)';
+    f.onsubmit = e => { e.preventDefault(); const topic = i.value.trim(); i.value = ''; i.blur(); act('b_new', { topic }, 'ok'); };
+    f.append(i, b); c.append(f, el('div', 'hint', 'Пост пишет Claude на Mac по памяти канала и твоей работе. Без кнопки «Опубликовать» ничего не выходит.')); m.append(c);
+  }
+  const s = card('Канал @' + B.channel);
+  const rows = [['Постов в памяти', B.posts], ['Последний пост', B.last && B.last.date ? B.last.date.slice(8, 10) + '.' + B.last.date.slice(5, 7) + (B.last.views ? ' · ' + B.last.views + ' просмотров' : '') : '—'],
+    ['План на месяц', B.plan_left == null ? 'нет' : 'осталось пунктов: ' + B.plan_left], ['Ежедневный пост', B.daily ? 'в ' + B.time : 'выключен']];
+  rows.forEach(([k, v]) => { const r = el('div', 'row'); r.append(el('div', 't', k), el('small', '', String(v))); s.append(r); });
+  m.append(s);
+  const n = card('Навигация канала');
+  n.append(el('div', '', B.nav.id ? 'В закрепе, постов в ней: ' + B.nav.count : 'Ещё не опубликована'));
+  n.append(el('div', 'hint', 'Чтобы добавить пост, скажи боту в «Блоге»: «в навигацию добавь последний пост».'));
+  const u = el('button', 'ghost', B.nav.id ? 'Обновить в канале' : 'Опубликовать в канал'); u.style.marginTop = '10px';
+  u.onclick = async () => { if (await ask('Обновить пост-навигацию в канале?', [{ id: 'yes', type: 'default', text: 'Обновить' }, { type: 'cancel' }]) === 'yes') act('n_pub', {}, 'ok'); };
+  n.append(u); m.append(n);
+}
+
+function rClaude(m) {
+  const add = el('button', 'go wide', '＋ Новая задача для Claude'); add.style.margin = '0 0 12px'; add.onclick = () => openTask(null); m.append(add);
+  if (!online) m.append(el('div', 'sub', 'Mac не на связи. Новую задачу можно написать сейчас — она уйдёт Claude, как только Mac включится.'));
+  state.queued.filter(o => o.action === 'send').forEach(o => {
+    const c = el('section', 'card'), b = el('button', 'tile'), body = el('div', 'body'); body.append(el('b', '', o.text), el('span', '', 'В очереди — ждёт, когда включится Mac'));
+    b.append(el('i', 'dot queue'), body); c.append(b);
+    b.onclick = async () => { if (await ask(o.text, [{ id: 'del', type: 'destructive', text: 'Убрать из очереди' }, { type: 'cancel' }]) === 'del') unqueue(o); };
+    m.append(c);
+  });
+  if (!state.tasks.length && !state.queued.length) m.append(el('div', 'hint', 'Задач пока нет. Напиши, что сделать — Claude на Mac возьмёт в работу, ответ придёт сюда и в чат бота.'));
+  for (const t of state.tasks) {
+    const c = el('section', 'card'), b = el('button', 'tile'); b.onclick = () => openTask(t.id);
+    const body = el('div', 'body'); body.append(el('b', '', t.title), el('span', '', t.status === 'done' ? (t.preview || 'Готово') : (t.status === 'run' && state.step) ? state.step : STATUS[t.status] || ''));
+    b.append(el('i', 'dot ' + (t.status || '')), body, el('small', '', fmt(t.updated))); c.append(b); m.append(c);
+  }
+  const mode = card('Доступ Claude к Mac');
+  mode.append(el('div', '', (state.mode === 'full' ? 'Полный' : 'Осторожный') + (state.tunnel ? '' : ' · VPN не виден')));
+  const mb = el('button', 'ghost', state.mode === 'full' ? 'Сделать осторожным' : 'Дать полный'); mb.style.marginTop = '10px';
+  mb.onclick = () => act('mode', { mode: state.mode === 'full' ? 'auto' : 'full' }); mode.append(mb); m.append(mode);
+}
+
+function rTask(m) {
+  const task = state.tasks.find(t => t.id === openId), stick = m.scrollHeight - m.scrollTop - m.clientHeight < 80;
+  if (!openId) { m.append(el('div', 'hint', online ? 'Напиши задачу внизу. У каждой задачи своя память: Claude помнит всю переписку внутри неё.' : 'Напиши задачу внизу. Mac сейчас не на связи — задача встанет в очередь и уйдёт Claude, когда он включится.')); return; }
+  for (const x of log) {
+    const b = el('div', 'msg ' + (x.role === 'user' ? 'user' : 'claude'), x.text);
+    for (const p of (x.files || [])) {
+      if (/\.(png|jpe?g|webp|gif)$/i.test(p)) { const im = el('img', 'shot'); im.alt = 'Макет'; picture(p).then(u => { if (u) im.src = u; else im.replaceWith(el('div', 'file', '📎 ' + p.split('/').pop())); }); b.append(im); }
+      else b.append(el('div', 'file', '📎 ' + p.split('/').pop() + ' — в чате бота'));
+    }
+    b.append(el('time', '', fmt(x.ts))); m.append(b);
+  }
+  if (task && task.status !== 'done') { const w = el('div', 'working'); w.id = 'working'; w.textContent = task.status === 'run' ? workingText() : 'В очереди — Claude занят другой задачей'; m.append(w); }
+  const acts = el('div', 'btns');
+  if (task && task.status === 'run') { const s = el('button', 'ghost danger', 'Остановить'); s.onclick = () => act('stop'); acts.append(s); }
+  if (task && task.status === 'done') { const c = el('button', 'ghost danger', 'Закрыть задачу');
+    c.onclick = async () => { if (await ask('Закрыть задачу «' + task.title + '»?', [{ id: 'yes', type: 'destructive', text: 'Закрыть' }, { type: 'cancel' }]) === 'yes') { try { await call('close', { id: openId }); } catch (e) { error = e.message; } show('list'); } }; acts.append(c); }
+  m.append(acts);
+  if (stick) setTimeout(() => { m.scrollTop = m.scrollHeight; }, 0);
+}
+const pics = {};
+function picture(path) {
+  if (!pics[path]) pics[path] = fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'file', initData: INIT, id: openId, path }) })
+    .then(r => r.ok ? r.blob() : null).then(b => b ? URL.createObjectURL(b) : null).catch(() => null);
+  return pics[path];
+}
+function workingText() {
+  const mins = state.since ? Math.max(0, Math.floor((state.now - state.since) / 60)) : 0;
+  return '● ' + (state.step || 'Claude думает…') + '\n' + (mins ? mins + ' мин · ' : '') + 'шагов: ' + (state.steps || 0);
+}
+
+const TITLES = { today: 'Сегодня', tasks: 'Дела', money: 'Деньги', blog: 'Блог', claude: 'Claude' };
+const VIEWS = { today: rToday, tasks: rTasks, money: rMoney, blog: rBlog, claude: rClaude };
+function renderChrome() {
+  const inTask = tab === 'claude' && view === 'task', task = state && state.tasks.find(t => t.id === openId);
+  $('title').textContent = inTask ? (task ? task.title : 'Новая задача') : TITLES[tab];
+  $('head').className = inTask ? 'small' : '';
+  $('back').hidden = !inTask; $('foot').hidden = !inTask; $('tabs').hidden = inTask;
+  [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (!state) return;
+  const p = $('pill'), wait = outbox.length;
+  p.className = 'pill ' + (!online ? '' : state.busy ? 'run' : 'ok');
+  p.lastChild.textContent = !online ? 'Без Mac' + (wait ? ' · ждёт ' + wait : '') : state.busy ? 'Claude работает' : 'Mac на связи';
+  const badge = (id, n) => { $(id).hidden = !n; $(id).textContent = n; };
+  badge('n-tasks', state.life.today.length); badge('n-blog', state.blog.draft ? 1 : 0); badge('n-claude', state.tasks.filter(t => t.status === 'done').length);
+}
+function render(force) {
+  renderChrome();
+  if (!state) return;
+  const m = $('main'), a = document.activeElement;
+  // do not redraw under the user's fingers while they type
+  if (!force && a && m.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return;
+  const key = tab + view + (openId || ''), top = m.scrollTop, box = el('div', key !== shown ? 'view' : '');
+  if (error) box.append(el('div', 'err', error));
+  (tab === 'claude' && view === 'task' ? rTask : VIEWS[tab])(box);
+  m.replaceChildren(box);
+  if (key === shown) m.scrollTop = top; else m.scrollTop = 0;
+  shown = key;
+}
+function go(t) { tab = t; view = 'list'; openId = null; log = []; error = ''; fixing = false; try { localStorage.setItem('tab', t); } catch (e) {} if (tg) tg.BackButton.hide(); buzz('light'); render(true); }
+function show(v) { view = v; if (v === 'list') { openId = null; log = []; } if (tg) v === 'list' ? tg.BackButton.hide() : tg.BackButton.show(); render(true); }
+async function openTask(id) { if (id && !online) { error = 'Переписка по задаче хранится на Mac — откроется, когда он будет на связи.'; buzz('error'); render(true); return; }
+  openId = id; log = []; lastSeen = ''; show('task'); if (id) await loadLog(); $('main').scrollTop = $('main').scrollHeight; if (!id) $('text').focus(); }
+async function loadLog() { try { const d = await call('task', { id: openId }); log = d.log; render(true); } catch (e) { if (e.offline) online = false; show('list'); } }
+
+// send what was done on the phone, then take the Mac's fresh data
+async function sync() {
+  if (syncing || document.hidden) return;
+  syncing = true;
+  try {
+    while (outbox.length) {
+      const o = outbox[0];
+      try { await call(o.action, o); } catch (e) { if (e.offline) throw e; }   // a refused step (the task is already gone) is dropped
+      outbox = outbox.filter(x => x.n !== o.n); saveOut();
+    }
+    await call('state');
+  } catch (e) { if (e.offline) online = false; else error = e.message || ''; }
+  syncing = false; compute();
+  if (online && tab === 'claude' && view === 'task' && openId) {
+    const t = state.tasks.find(x => x.id === openId);
+    if (!t) return show('list');
+    const sig = t.status + t.updated;
+    if (sig !== lastSeen) { lastSeen = sig; await loadLog(); return; }
+    renderChrome(); const w = $('working'); if (w && t.status === 'run') w.textContent = workingText();
+  } else render();
+}
+const refresh = sync;
+
+$('send').onclick = async () => {
+  const text = $('text').value.trim();
+  if (!text || sending) return;
+  sending = true; $('send').disabled = true;
+  if (!online && !openId) { $('text').value = ''; $('text').style.height = 'auto'; sending = false; $('send').disabled = false; await act('send', { text }, 'ok'); show('list'); return; }
+  try { const d = await call('send', { id: openId, text }); $('text').value = ''; $('text').style.height = 'auto'; openId = d.id; lastSeen = ''; await loadLog(); $('main').scrollTop = $('main').scrollHeight; buzz('ok'); }
+  catch (e) { if (e.offline) online = false; error = e.offline ? 'Mac не на связи — продолжить эту задачу можно, когда он включится.' : (e.message || 'Ошибка'); render(true); }
+  sending = false; $('send').disabled = false;
+};
+$('text').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'; });
+$('back').onclick = () => show('list');
+if (tg) tg.BackButton.onClick(() => show('list'));
+[...$('tabs').children].forEach(b => { b.onclick = () => go(b.dataset.tab); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+
+(async function boot() {
+  const ls = getLocal('srv'), lo = getLocal('out');
+  if (ls && ls.data) server = ls.data;
+  if (lo && lo.ops) outbox = lo.ops;
+  compute(); render(true);                       // instant: the phone's own copy, before any network
+  sync();
+  const [cs, co] = await Promise.all([getCloud('srv'), getCloud('out')]);
+  if (!online && cs && cs.data && (!ls || cs.at > ls.at)) server = cs.data;   // a newer copy made on another device
+  if (!lo && co && co.ops && !outbox.length) outbox = co.ops;
+  compute(); render();
+})();
+setInterval(sync, 5000);
+</script>
+</body>
+</html>
