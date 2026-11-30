@@ -164,7 +164,10 @@ try { if (API) localStorage.setItem('api', API); else API = localStorage.getItem
 if (!API && location.hostname.endsWith('.lhr.life')) API = location.origin;
 const CATS = ['Еда', 'Транспорт', 'Дом', 'Связь и сервисы', 'Здоровье', 'Одежда', 'Работа', 'Семья', 'Садака', 'Другое'];
 const EMPTY = { life: { today: [], week: [], later: [], done: [] }, money: { records: [] }, reminders: [], blog: null, tasks: [], busy: false, mode: 'auto', tunnel: true, tz: -new Date().getTimezoneOffset() };
-let server = null, outbox = [], online = false, syncing = false;
+let server = null, outbox = [], online = false, syncing = false, skew = 0;
+try { skew = parseFloat(localStorage.getItem('skew')) || 0; } catch (e) {}
+// exact time comes from the bot (it takes it from Telegram), so a wrong clock on this device does not shift the day
+const now = () => Date.now() / 1000 + skew;
 
 // localStorage paints the screen at once; Telegram CloudStorage carries the same copy to the owner's other devices
 const CS = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null;
@@ -204,7 +207,9 @@ async function call(action, extra) {
   if (r.status === 403) throw new Error('Открой приложение из своего бота в Telegram — так оно узнаёт, что это ты.');
   if (!r.ok) throw offline();                      // the tunnel answers with an error page when the Mac is gone
   try { data = await r.json(); } catch (e) { throw offline(); }
-  if (data.state) { server = data.state; online = true; put('srv', { at: Date.now(), data: server }); compute(); }
+  if (data.state) { server = data.state; online = true;
+    const d = server.clock - Date.now() / 1000; skew = Math.abs(d) > 120 ? d : 0; try { localStorage.setItem('skew', String(skew)); } catch (e) {}
+    put('srv', { at: Date.now(), data: server }); compute(); }
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -225,7 +230,7 @@ function summarize(recs, now, tz) {
 // what the owner sees = the Mac's last known data + everything done on the phone since
 function compute() {
   const s = JSON.parse(JSON.stringify(server || EMPTY)), L = s.life;
-  s.clock = Date.now() / 1000; if (s.tz == null) s.tz = EMPTY.tz;
+  s.clock = now(); if (s.tz == null) s.tz = EMPTY.tz;
   let recs = (s.money.records || []).slice(); s.queued = [];
   for (const o of outbox) {
     const list = L[o.section], i = list ? list.indexOf(o.text) : -1;
@@ -248,7 +253,7 @@ async function act(action, extra, haptic) {
   error = '';
   if (LOCAL.has(action) || (QUEUE.has(action) && !online)) {
     if (action === 'm_del' && extra.id < 0) outbox = outbox.filter(o => !(o.action === 'm_add' && o.n === -extra.id));
-    else outbox.push(Object.assign({ action, n: Date.now(), ts: Math.floor(Date.now() / 1000) }, extra || {}));
+    else outbox.push(Object.assign({ action, n: Date.now(), ts: Math.floor(now()) }, extra || {}));
     saveOut(); buzz(haptic || 'light'); compute(); render(true); sync(); return;
   }
   if (!online) { error = 'Это делает Mac, а он сейчас не на связи. Дела и деньги работают и без него.'; buzz('error'); render(true); return; }
