@@ -513,7 +513,7 @@ function renderChrome() {
   p.className = 'pill ' + (!online ? '' : state.busy ? 'run' : 'ok');
   p.lastChild.textContent = !online ? 'Без Mac' + (wait ? ' · ждёт ' + wait : '') : state.busy ? 'Claude работает' : 'Mac на связи';
   const badge = (id, n) => { $(id).hidden = !n; $(id).textContent = n; };
-  badge('n-tasks', state.life.today.length); badge('n-blog', state.blog.draft ? 1 : 0); badge('n-claude', state.tasks.filter(t => t.status === 'done').length);
+  badge('n-tasks', state.life.today.length); badge('n-blog', state.blog && state.blog.draft ? 1 : 0); badge('n-claude', state.tasks.filter(t => t.status === 'done').length);
 }
 function render(force) {
   renderChrome();
